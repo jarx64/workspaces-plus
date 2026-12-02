@@ -1,5 +1,17 @@
 const Util = {
 
+  // First user-perceived character of a string (keeps multi-codepoint emoji such as 🧑‍💻 or flags whole)
+  firstGrapheme(text) {
+    text = (text || "").trim();
+    if (!text) {
+      return "";
+    }
+    if (typeof Intl != "undefined" && Intl.Segmenter) {
+      return new Intl.Segmenter(undefined, {granularity: "grapheme"}).segment(text)[Symbol.iterator]().next().value.segment;
+    }
+    return Array.from(text)[0];
+  },
+
   PLACEHOLDER_PAGE: "pages/unopenable.html",
 
   // Is the url compatible with the tabs.create API?

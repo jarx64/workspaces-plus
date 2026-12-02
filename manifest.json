@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Workspaces+",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Organize your tabs into workspaces. This extension is a fork of Tab Workspaces by Alejandro Alfonso (fonse).",
   "icons": {
     "48": "icons/container-site-d-48.png",

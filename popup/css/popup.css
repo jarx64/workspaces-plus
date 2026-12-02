@@ -120,18 +120,47 @@ li.workspace-edit-entry {
   font-size: 0.8em;
   position: relative;
   z-index: 1;
+  display: flex;
+}
+
+li.workspace-edit-entry a.emoji-button {
+  flex: none;
+  width: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  line-height: 1;
+  text-decoration: none;
+  color: white;
+  border-top-left-radius: 4px;
+  border-bottom-left-radius: 4px;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background-color 0.25s ease-out;
+}
+
+li.workspace-edit-entry a.emoji-button.empty {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+
+li.workspace-edit-entry a.emoji-button.empty:hover {
+  opacity: 0.7;
+}
+
+li.workspace-edit-entry a.emoji-button:hover {
+  background: rgb(87, 87, 87);
 }
 
 li.workspace-edit-entry input {
   background: rgb(85, 85, 85);
-  width: 85%;
+  flex: 1;
+  min-width: 0;
   padding: 10px;
   border: 0;
   font-size: 1.1em;
   font-family: inherit;
   color: rgb(255, 255, 255);
-  border-top-left-radius: 4px;
-  border-bottom-left-radius: 4px;
 }
 
 li.workspace-edit-entry input:disabled {
@@ -140,10 +169,8 @@ li.workspace-edit-entry input:disabled {
 }
 
 li.workspace-edit-entry a.edit-button {
-  position: absolute;
-  top: 0px;
-  left: 228px;
-  height: 35px;
+  flex: none;
+  min-height: 35px;
   width: 41px;
 
   border-top-right-radius: 4px;
@@ -301,6 +328,100 @@ li.workspace-edit-entry .tabs-qty {
   color: rgba(255, 255, 255, 0.6);
   font-size: 0.9em;
   line-height: 1.35;
+}
+
+.ws-emoji {
+  margin-right: 6px;
+}
+
+.emoji-body {
+  padding: 12px 10px;
+}
+
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  /* About 5½ rows visible; the rest scrolls */
+  max-height: 196px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  overscroll-behavior: contain;
+}
+
+.emoji-choice {
+  /* Centre the emoji; also overrides Firefox's built-in button padding (browser_style) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  text-align: center;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: rgb(59, 59, 59);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.2s ease-out;
+}
+
+.emoji-choice:hover {
+  background: rgb(87, 87, 87);
+}
+
+.emoji-choice.selected {
+  border-color: #ff6a88;
+  background: rgb(87, 87, 87);
+}
+
+.emoji-form {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.emoji-form input,
+.emoji-form button,
+.emoji-reset {
+  font-family: inherit;
+  font-size: 0.85em;
+  color: white;
+  border: 0;
+  border-radius: 4px;
+  padding: 8px 10px;
+}
+
+.emoji-form input {
+  flex: 1;
+  min-width: 0;
+  background: rgb(85, 85, 85);
+}
+
+.emoji-form input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.emoji-form button,
+.emoji-reset {
+  background: rgb(59, 59, 59);
+  cursor: pointer;
+  transition: background-color 0.2s ease-out;
+}
+
+.emoji-form button:hover,
+.emoji-reset:hover {
+  background: rgb(87, 87, 87);
+}
+
+.emoji-reset {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
 }
 
 .almost-hide {

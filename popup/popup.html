@@ -31,6 +31,27 @@
       </div>
     </div>
 
+    <div class="container hide" id="emoji-container">
+      <div class="title title-with-back">
+        <a href="#" class="back-btn js-show-panel" data-panel="workspace-edit-container" title="Back"></a>
+        <span id="emoji-title">Icon</span>
+      </div>
+      <div class="settings-body emoji-body">
+        <div id="emoji-grid" class="emoji-grid">
+          <!-- Populated with js -->
+        </div>
+        <form id="emoji-form" class="emoji-form">
+          <input type="text" id="emoji-input" placeholder="Or type / paste any emoji" autocomplete="off">
+          <button type="submit">OK</button>
+        </form>
+        <button type="button" class="emoji-reset js-reset-emoji">Use default logo</button>
+      </div>
+
+      <div class="footer-container">
+        <a href="#" class="footer full-width js-show-panel" data-panel="workspace-edit-container">Back</a>
+      </div>
+    </div>
+
     <div class="container hide" id="settings-container">
       <div class="title title-with-back">
         <a href="#" class="back-btn js-show-panel" data-panel="workspace-list-container" title="Back"></a>

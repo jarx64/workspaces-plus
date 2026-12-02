@@ -4,6 +4,8 @@ class Workspace {
 
     if (state){
       this.name = state.name;
+      // Toolbar icon for this workspace (one emoji); empty means the extension logo
+      this.emoji = state.emoji || "";
       this.active = state.active;
       // Saved tabs ({url, title, cookieStoreId, active, pageState}).
       // Inactive workspace: the tabs closed when it was left. Active workspace: only tabs that could not be
@@ -41,6 +43,11 @@ class Workspace {
     await this.storeState();
   }
 
+  async setEmoji(emoji) {
+    this.emoji = emoji || "";
+    await this.storeState();
+  }
+
   // Live tabs when active, saved snapshots otherwise. Pinned tabs belong to every workspace.
   async getTabs() {
     if (this.active){
@@ -57,6 +64,7 @@ class Workspace {
     return {
       id: this.id,
       name: this.name,
+      emoji: this.emoji,
       active: this.active,
       windowId: this.windowId,
       tabCount: (await this.getTabs()).length
@@ -244,6 +252,7 @@ class Workspace {
     const state = await WorkspaceStorage.fetchWorkspaceState(this.id);
 
     this.name = state.name;
+    this.emoji = state.emoji || "";
     this.active = state.active;
     this.hiddenTabs = state.hiddenTabs || [];
     this.liveTabs = state.liveTabs || [];
@@ -260,6 +269,7 @@ class Workspace {
   async storeState() {
     await WorkspaceStorage.storeWorkspaceState(this.id, {
       name: this.name,
+      emoji: this.emoji,
       active: this.active,
       hiddenTabs: this.hiddenTabs,
       liveTabs: this.liveTabs,

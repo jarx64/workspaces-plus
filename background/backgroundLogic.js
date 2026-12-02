@@ -32,7 +32,7 @@ const BackgroundLogic = {
 
     BackgroundLogic.updateContextMenu();
     try {
-      await BackgroundLogic.updateBadgeText();
+      await BackgroundLogic.updateToolbarButtons();
     } catch (e) {
       console.error("Workspaces+: could not update badge", e);
     }
@@ -60,7 +60,7 @@ const BackgroundLogic = {
     browser.windows.onFocusChanged.addListener(windowId => {
       if (windowId != browser.windows.WINDOW_ID_NONE) {
         BackgroundLogic.updateContextMenu();
-        BackgroundLogic.updateBadgeText();
+        BackgroundLogic.updateToolbarButtons();
       }
     });
 
@@ -113,7 +113,7 @@ const BackgroundLogic = {
 
     // Re-render context menu
     BackgroundLogic.updateContextMenu();
-    await BackgroundLogic.updateBadgeText();
+    await BackgroundLogic.updateToolbarButtons();
 
     return workspace;
   },
@@ -177,7 +177,16 @@ const BackgroundLogic = {
     }
 
     BackgroundLogic.updateContextMenu();
-    await BackgroundLogic.updateBadgeText();
+    await BackgroundLogic.updateToolbarButtons();
+  },
+
+  async setWorkspaceEmoji(workspaceId, emoji) {
+    const workspace = await Workspace.find(workspaceId);
+
+    await workspace.setEmoji(Util.firstGrapheme(emoji));
+
+    BackgroundLogic.updateContextMenu();
+    await BackgroundLogic.updateToolbarButtons();
   },
 
   async renameWorkspace(workspaceId, workspaceName) {
@@ -187,7 +196,7 @@ const BackgroundLogic = {
 
     // Re-render context menu
     BackgroundLogic.updateContextMenu();
-    await BackgroundLogic.updateBadgeText();
+    await BackgroundLogic.updateToolbarButtons();
   },
 
   async deleteWorkspace(workspaceId) {
@@ -208,7 +217,7 @@ const BackgroundLogic = {
 
     // Re-render context menu
     BackgroundLogic.updateContextMenu();
-    await BackgroundLogic.updateBadgeText();
+    await BackgroundLogic.updateToolbarButtons();
   },
 
   async moveTabToWorkspace(tab, destinationWorkspace) {
@@ -373,6 +382,7 @@ const BackgroundLogic = {
       const name = state.name || "Workspace";
       await WorkspaceStorage.storeWorkspaceState(workspaceId, {
         name: name.endsWith("(recovered)") ? name : `${name} (recovered)`,
+        emoji: state.emoji || "",
         active: false,
         hiddenTabs: tabs,
         liveTabs: [],
@@ -406,7 +416,7 @@ const BackgroundLogic = {
     const workspaceObjects = await Promise.all(workspaces.map(workspace => workspace.toObject()));
     workspaceObjects.forEach(workspace => {
       browser.menus.create({
-        title: `${workspace.name} (${workspace.tabCount} tabs)`,
+        title: `${workspace.emoji ? workspace.emoji + " " : ""}${workspace.name} (${workspace.tabCount} tabs)`,
         parentId: menuId,
         id: workspace.id,
         enabled: !workspace.active,
@@ -502,19 +512,57 @@ const BackgroundLogic = {
     return suggestions;
   },
 
-  async updateBadgeText() {
-    const windowId = await BackgroundLogic.getCurrentWindowId();
-    const currentWorkspace = await BackgroundLogic.getCurrentWorkspaceForWindow(windowId);
-    if (!currentWorkspace) {
-      return;
-    }
+  // Toolbar button of every window: the active workspace's emoji (or the extension logo) and its name badge.
+  // Set per window, so windows shown side by side each show their own workspace.
+  async updateToolbarButtons() {
+    browser.browserAction.setBadgeBackgroundColor({color: "#121212"});
 
-    browser.browserAction.setBadgeText(
-      {text: currentWorkspace.name.toUpperCase().substring(0, 4)}
-    );
-    browser.browserAction.setBadgeBackgroundColor(
-      {color: "#121212"}
-    );
+    for (const windowInfo of await browser.windows.getAll({windowTypes: ["normal"]})) {
+      try {
+        // Doesn't create a default workspace: a window still being restored gets its own back first
+        const workspaces = await WorkspaceStorage.fetchWorkspacesForWindow(windowInfo.id);
+        const workspace = workspaces.find(candidate => candidate.active) || workspaces[0];
+        const windowId = windowInfo.id;
+
+        await browser.browserAction.setBadgeText({
+          windowId,
+          text: workspace ? workspace.name.toUpperCase().substring(0, 4) : ""
+        });
+        await browser.browserAction.setIcon({
+          windowId,
+          // null resets the window to the extension logo
+          imageData: workspace && workspace.emoji ? BackgroundLogic.emojiImageData(workspace.emoji) : null
+        });
+      } catch (e) {
+        // The window was closed meanwhile
+      }
+    }
+  },
+
+  emojiIcons: new Map(),
+
+  // The emoji drawn as toolbar icon images (16px, and 32px for HiDPI screens)
+  emojiImageData(emoji) {
+    if (!BackgroundLogic.emojiIcons.has(emoji)) {
+      const icons = {};
+      for (const size of [16, 32]) {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = size;
+        const context = canvas.getContext("2d");
+        // Firefox ships Twemoji Mozilla, so colour emoji render on every platform
+        context.font = `${Math.round(size * 0.85)}px "Twemoji Mozilla", "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+
+        // Centre the glyph itself, not its text box
+        const box = context.measureText(emoji);
+        const x = (size - (box.actualBoundingBoxRight - box.actualBoundingBoxLeft)) / 2 + box.actualBoundingBoxLeft;
+        const y = (size - (box.actualBoundingBoxAscent + box.actualBoundingBoxDescent)) / 2 + box.actualBoundingBoxAscent;
+        context.fillText(emoji, x, y);
+
+        icons[size] = context.getImageData(0, 0, size, size);
+      }
+      BackgroundLogic.emojiIcons.set(emoji, icons);
+    }
+    return BackgroundLogic.emojiIcons.get(emoji);
   },
 };
 

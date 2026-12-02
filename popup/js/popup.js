@@ -2,6 +2,40 @@ const Logic = {
 
   workspaces: [],
 
+  // Workspace whose toolbar emoji is being chosen in the emoji panel
+  emojiWorkspaceId: null,
+
+  EMOJIS: [
+    // Work & study
+    "💼", "💻", "🖥️", "⌨️", "📱", "🛠️", "⚙️", "🔧",
+    "🧪", "🔬", "📈", "📊", "💰", "💳", "🏦", "🛒",
+    "📚", "📖", "🎓", "✏️", "✍️", "📝", "📅", "📌",
+    "📎", "📁", "🗂️", "📦", "📬", "📰", "🗞️", "🔍",
+    // Home & people
+    "🏠", "🏡", "🛋️", "🛏️", "🧹", "🧺", "👶", "👪",
+    "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍",
+    // Hobbies
+    "🎮", "🕹️", "🎲", "🧩", "🎵", "🎧", "🎸", "🎹",
+    "🎬", "📺", "🎨", "🖌️", "📷", "🎤", "🎭", "🎉",
+    // Sport
+    "⚽", "🏀", "🏈", "⚾", "🎾", "🏐", "🏓", "🏋️",
+    "🚴", "🏃", "🧘", "🏊", "⛷️", "🧗", "🥊", "🏆",
+    // Food & drink
+    "🍔", "🍕", "🍣", "🍜", "🥗", "🍩", "🍰", "🍎",
+    "🥑", "🌮", "🍳", "☕", "🍵", "🍺", "🍷", "🧃",
+    // Travel & nature
+    "✈️", "🚗", "🚆", "🚀", "🗺️", "🧳", "🏖️", "⛰️",
+    "🌍", "🌙", "☀️", "⭐", "🌈", "❄️", "🔥", "⚡",
+    "🌱", "🌳", "🌸", "🌻", "🍀", "🌵", "🍁", "🌊",
+    // Animals
+    "🐱", "🐶", "🦊", "🐻", "🐼", "🐨", "🦁", "🐯",
+    "🐸", "🐵", "🐧", "🦉", "🦄", "🐝", "🐢", "🐙",
+    // Faces & symbols
+    "😀", "😎", "🤓", "🤖", "👻", "👽", "💀", "🧠",
+    "💡", "🔒", "🔑", "🛡️", "⚠️", "✅", "❌", "❓",
+    "🔴", "🟠", "🟡", "🟢", "🔵", "🟣", "🟤", "⚪"
+  ],
+
   async init() {
     // We need the workspaces for rendering, so wait for this one
     await Logic.fetchWorkspaces();
@@ -63,6 +97,17 @@ const Logic = {
         e.preventDefault();
         await Logic.showPanel(e.target.dataset.panel);
 
+      } else if (e.target.closest(".js-pick-emoji")) {
+        e.preventDefault();
+        Logic.emojiWorkspaceId = e.target.closest(".js-pick-emoji").dataset.workspaceId;
+        await Logic.showPanel("emoji-container");
+
+      } else if (e.target.closest(".js-choose-emoji")) {
+        await Logic.chooseEmoji(e.target.closest(".js-choose-emoji").dataset.emoji);
+
+      } else if (e.target.classList.contains("js-reset-emoji")) {
+        await Logic.chooseEmoji("");
+
       } else if (e.target.classList.contains("js-delete-workspace")) {
         // Delete element
         const li = e.target.parentNode;
@@ -103,6 +148,14 @@ const Logic = {
       }
     });
 
+    document.querySelector("#emoji-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const emoji = document.querySelector("#emoji-input").value.trim();
+      if (emoji) {
+        await Logic.chooseEmoji(emoji);
+      }
+    });
+
     // This focus is needed to capture key presses without user interaction
     document.querySelector("#keyupTrap").focus();
     document.addEventListener("keyup", async e => {
@@ -137,16 +190,55 @@ const Logic = {
       await Logic.renderWorkspacesEdit();
     } else if (panelId == "settings-container") {
       await Logic.renderPageStateToggle();
+    } else if (panelId == "emoji-container") {
+      Logic.renderEmojiPanel();
     } else {
       await Logic.refreshWorkspacesList();
     }
 
     document.querySelectorAll(".container").forEach(el => el.classList.toggle("hide", el.id != panelId));
 
+    if (panelId == "emoji-container") {
+      Logic.scrollEmojiGrid();
+    }
+
     // Keep number-key switching working on the list panel
     if (panelId == "workspace-list-container") {
       document.querySelector("#keyupTrap").focus();
     }
+  },
+
+  renderEmojiPanel() {
+    const workspace = Logic.workspaces.find(candidate => candidate.id == Logic.emojiWorkspaceId) || {};
+    document.querySelector("#emoji-title").textContent = `Icon for ${workspace.name || "workspace"}`;
+    document.querySelector("#emoji-input").value = "";
+
+    const grid = document.querySelector("#emoji-grid");
+    grid.replaceChildren(...Logic.EMOJIS.map(emoji => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.classList.add("emoji-choice", "js-choose-emoji");
+      button.classList.toggle("selected", emoji == workspace.emoji);
+      button.dataset.emoji = emoji;
+      button.textContent = emoji;
+      return button;
+    }));
+  },
+
+  // Start at the top, or at the current choice. Only works once the panel is visible.
+  scrollEmojiGrid() {
+    const grid = document.querySelector("#emoji-grid");
+    const selected = grid.querySelector(".selected");
+    grid.scrollTop = selected ? selected.offsetTop - grid.offsetTop - (grid.clientHeight - selected.offsetHeight) / 2 : 0;
+  },
+
+  // Save the emoji (empty: extension logo) for the workspace being edited and go back to the edit panel
+  async chooseEmoji(emoji) {
+    await Logic.callBackground("setWorkspaceEmoji", {
+      workspaceId: Logic.emojiWorkspaceId,
+      emoji: emoji
+    });
+    await Logic.showPanel("workspace-edit-container");
   },
 
   // Re-fetch workspaces from the background and re-render the list panel
@@ -168,7 +260,13 @@ const Logic = {
       if (workspace.active) {
         li.classList.add("active");
       }
-      li.textContent = workspace.name;
+      if (workspace.emoji) {
+        const emoji = document.createElement("span");
+        emoji.classList.add("ws-emoji");
+        emoji.textContent = workspace.emoji;
+        li.appendChild(emoji);
+      }
+      li.appendChild(document.createTextNode(workspace.name));
       li.dataset.workspaceId = workspace.id;
 
       const span = document.createElement("span");
@@ -191,6 +289,15 @@ const Logic = {
       const li = document.createElement("li");
       li.classList.add("workspace-edit-entry");
       li.dataset.workspaceId = workspace.id;
+
+      const emojiBtn = document.createElement("a");
+      emojiBtn.href = "#";
+      emojiBtn.classList.add("emoji-button", "js-pick-emoji");
+      emojiBtn.classList.toggle("empty", !workspace.emoji);
+      emojiBtn.dataset.workspaceId = workspace.id;
+      emojiBtn.title = "Choose toolbar emoji";
+      emojiBtn.textContent = workspace.emoji || "🙂";
+      li.appendChild(emojiBtn);
 
       const input = document.createElement("input");
       input.classList.add("js-edit-workspace-input");

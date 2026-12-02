@@ -15,6 +15,7 @@ const BackgroundMock = {
       {
         id: "xxxxx",
         name: "Workspace 1",
+        emoji: "🚀",
         active: true,
       },
       {

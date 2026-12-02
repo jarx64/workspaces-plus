@@ -27,6 +27,10 @@ browser.runtime.onMessage.addListener(async (m, sender) => {
       await BackgroundLogic.cloneWorkspaceAndSwitch();
       break;
 
+    case "setWorkspaceEmoji":
+      await BackgroundLogic.setWorkspaceEmoji(m.workspaceId, m.emoji);
+      break;
+
     case "renameWorkspace":
       await BackgroundLogic.renameWorkspace(m.workspaceId, m.workspaceName);
       break;

@@ -27,6 +27,7 @@
 <a href="#Features"><h2>Extra Features 🔗</h2></a>
  - Clone workspace.
  - Current workspace indicator.
+ - Give each workspace its own emoji (in *Edit workspaces*): the toolbar button shows the active workspace's emoji.
  - Dark theme.
  - Consistent and non-closing UI.
  - Page state comes back when you switch workspaces. Tabs are reopened through Firefox's own "recently closed tabs" with their back/forward history, scroll position and form input. Firefox only keeps about 25 closed tabs per window, so older tabs reopen at their saved address.
@@ -41,11 +42,11 @@
 - [x] Dark theme.
 - [x] Instant UI feedback.
 - [x] Clone workspace feature.
-- [ ] workspace arrangement feature.
+- [x] workspace arrangement feature.
+- [x] Custom emoji for each workspace.
 - [ ] Manage multiple windows with single workspace.
-- [ ] Remember all windows state. i.e, screen dimension, tabs opened in each window.
+- [%] Remember tab states
 - [ ] Migrate to indexedDB.
-- [x] Save page state.
 
 <a href="#Features"><h2>Acknowledgements 🔗</h2></a>
 Special thanks to [@fonse](https://github.com/fonse) for the amazing extension!
