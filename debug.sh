@@ -1,0 +1,1 @@
+npx web-ext run --source-dir . --devtools

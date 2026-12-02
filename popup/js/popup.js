@@ -18,31 +18,24 @@ const Logic = {
 
   async registerEventListeners() {
     document.addEventListener("click", async e => {
-      if (e.target.classList.contains("js-switch-workspace")) {
-        const workspaceId = e.target.dataset.workspaceId;
-        Logic.callBackground("switchToWorkspace", {
-          workspaceId: workspaceId
+      // Use closest() so clicks on child elements (e.g. the tab count span) still switch
+      const switchEl = e.target.closest(".js-switch-workspace");
+
+      if (switchEl) {
+        await Logic.callBackground("switchToWorkspace", {
+          workspaceId: switchEl.dataset.workspaceId
         });
+
+        // Re-render so the newly active workspace is highlighted
+        await Logic.refreshWorkspacesList();
 
       } else if (e.target.classList.contains("js-new-workspace")) {
         await Logic.callBackground("createNewWorkspaceAndSwitch");
-
-        // And re-render the list panel
-        await Logic.fetchWorkspaces();
-        await Logic.renderWorkspacesList();
-
-        await Logic.fetchWorkspaceElements();
-        await Logic.addDragListeners();
+        await Logic.refreshWorkspacesList();
 
       } else if (e.target.classList.contains("js-clone-workspace")) {
         await Logic.callBackground("cloneWorkspaceAndSwitch");
-
-        // And re-render the list panel
-        await Logic.fetchWorkspaces();
-        await Logic.renderWorkspacesList();
-
-        await Logic.fetchWorkspaceElements();
-        await Logic.addDragListeners();
+        await Logic.refreshWorkspacesList();
 
       } else if (e.target.classList.contains("js-switch-panel")) {
         await Logic.renderWorkspacesEdit();
@@ -51,11 +44,7 @@ const Logic = {
 
         // And re-render the list panel
         await Logic.renderWorkspacesEdit();
-        await Logic.fetchWorkspaces();
-        await Logic.renderWorkspacesList();
-
-        await Logic.fetchWorkspaceElements();
-        await Logic.addDragListeners();
+        await Logic.refreshWorkspacesList();
 
       } else if (e.target.classList.contains("js-delete-workspace")) {
         // Delete element
@@ -73,12 +62,7 @@ const Logic = {
           workspaceId: workspaceId
         });
 
-        // And re-render the list panel
-        await Logic.fetchWorkspaces();
-        await Logic.renderWorkspacesList();
-
-        await Logic.fetchWorkspaceElements();
-        await Logic.addDragListeners();
+        await Logic.refreshWorkspacesList();
       }
     });
 
@@ -95,12 +79,7 @@ const Logic = {
           workspaceName: name
         });
 
-        // And re-render the list panel
-        await Logic.fetchWorkspaces();
-        await Logic.renderWorkspacesList();
-
-        await Logic.fetchWorkspaceElements();
-        await Logic.addDragListeners();
+        await Logic.refreshWorkspacesList();
       }
     });
 
@@ -126,6 +105,14 @@ const Logic = {
       }
 
     });
+  },
+
+  // Re-fetch workspaces from the background and re-render the list panel
+  async refreshWorkspacesList() {
+    await Logic.fetchWorkspaces();
+    await Logic.renderWorkspacesList();
+    await Logic.fetchWorkspaceElements();
+    await Logic.addDragListeners();
   },
 
   async fetchWorkspaces() {
