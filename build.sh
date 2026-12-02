@@ -1,0 +1,1 @@
+npx web-ext build --ignore-files debug.sh build.sh --overwrite-dest

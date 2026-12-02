@@ -10,7 +10,10 @@
   "homepage_url": "https://www.github.com/jahangir1x/workspaces",
   "browser_specific_settings": {
     "gecko": {
-      "id": "{cfa7e292-75e4-430e-a4b5-71046e956c35}"
+      "id": "{cfa7e292-75e4-430e-a4b5-71046e956c35}",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
     }
   },
   "permissions": [
