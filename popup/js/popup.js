@@ -1,10 +1,6 @@
 const Logic = {
 
   workspaces: [],
-  workspaceListElement: null,
-  workspaceItemsElement: null,
-  draggingItem: null,
-  nextSibling: null,
 
   async init() {
     // We need the workspaces for rendering, so wait for this one
@@ -12,8 +8,7 @@ const Logic = {
     await Logic.renderWorkspacesList();
     await Logic.renderWorkspacesEdit();
     await Logic.registerEventListeners();
-    await Logic.fetchWorkspaceElements();
-    await Logic.addDragListeners();
+    Logic.initReorder();
     await Logic.renderPageStateToggle();
   },
 
@@ -158,8 +153,6 @@ const Logic = {
   async refreshWorkspacesList() {
     await Logic.fetchWorkspaces();
     await Logic.renderWorkspacesList();
-    await Logic.fetchWorkspaceElements();
-    await Logic.addDragListeners();
   },
 
   async fetchWorkspaces() {
@@ -177,7 +170,6 @@ const Logic = {
       }
       li.textContent = workspace.name;
       li.dataset.workspaceId = workspace.id;
-      li.draggable = true;
 
       const span = document.createElement("span");
       span.classList.add("tabs-qty");
@@ -235,48 +227,114 @@ const Logic = {
     }
   },
 
-  async fetchWorkspaceElements() {
-    Logic.workspaceListElement = document.querySelector("#workspace-list");
-    Logic.workspaceItemsElement = Logic.workspaceListElement.querySelectorAll(".workspace-list-entry");
+  // Reorder workspaces by dragging them in the list.
+  // Uses pointer events instead of HTML drag and drop: a native drag session makes the toolbar popup close when the
+  // mouse is released on some systems (e.g. Linux on Wayland).
+  initReorder() {
+    const list = document.querySelector("#workspace-list");
+    const DRAG_THRESHOLD_PX = 5;
+    let drag = null;
+    let suppressClick = false;
 
-    // Add drag classes
-    Logic.workspaceItemsElement.forEach(item => {
-      item.addEventListener("dragstart", () => {
-        // Adding dragging class to item after a delay
-        setTimeout(() => item.classList.add("dragging"), 0);
-      });
-      item.addEventListener("dragend", async () => {
-        let workspaceIds = [];
-        Logic.workspaceListElement.querySelectorAll(".workspace-list-entry").forEach(item => workspaceIds.push(item.dataset.workspaceId));
-        await Logic.callBackground("changeWorkspaceOrder", {
-          orderedWorkspaceIds: workspaceIds
-        });
-        item.classList.remove("dragging");
-      });
+    const workspaceIds = () => [...list.querySelectorAll(".workspace-list-entry")].map(item => item.dataset.workspaceId);
+
+    // Keep the dragged entry under the pointer, wherever it currently sits in the list
+    const followPointer = y => {
+      drag.item.style.transform = "";
+      const naturalTop = drag.item.getBoundingClientRect().top;
+      drag.item.style.transform = `translateY(${y - drag.grabOffset - naturalTop}px)`;
+    };
+
+    const finish = async cancelled => {
+      const {item, pointerId, moved, startOrder} = drag;
+      drag = null;
+      if (list.hasPointerCapture(pointerId)) {
+        list.releasePointerCapture(pointerId);
+      }
+      if (!moved) {
+        return;
+      }
+
+      item.classList.remove("dragging");
+      item.style.transform = "";
+      list.classList.remove("reordering");
+
+      // The click that follows this pointerup must not switch workspace
+      suppressClick = true;
+      setTimeout(() => suppressClick = false, 0);
+
+      if (cancelled) {
+        await Logic.renderWorkspacesList();
+        return;
+      }
+
+      const orderedWorkspaceIds = workspaceIds();
+      if (orderedWorkspaceIds.join() != startOrder.join()) {
+        await Logic.callBackground("changeWorkspaceOrder", {orderedWorkspaceIds});
+        await Logic.fetchWorkspaces();
+      }
+    };
+
+    list.addEventListener("pointerdown", e => {
+      const item = e.target.closest(".workspace-list-entry");
+      if (!item || e.button != 0 || drag) {
+        return;
+      }
+      drag = {
+        item,
+        pointerId: e.pointerId,
+        startY: e.clientY,
+        grabOffset: e.clientY - item.getBoundingClientRect().top,
+        moved: false,
+        startOrder: workspaceIds()
+      };
     });
-  },
 
-  initDragOverBehavior(e) {
+    list.addEventListener("pointermove", e => {
+      if (!drag || e.pointerId != drag.pointerId) {
+        return;
+      }
 
-    e.preventDefault();
-    const draggingItem = document.querySelector(".dragging");
+      if (!drag.moved) {
+        if (Math.abs(e.clientY - drag.startY) < DRAG_THRESHOLD_PX) {
+          return;
+        }
+        drag.moved = true;
+        // Captured by the list (not the entry, which is moved around in the DOM), so the drag goes on outside it
+        list.setPointerCapture(e.pointerId);
+        drag.item.classList.add("dragging");
+        list.classList.add("reordering");
+      }
 
-    // Get all items except currently dragging item.
-    let siblings = [...Logic.workspaceListElement.querySelectorAll(".workspace-list-entry:not(.dragging)")];
+      // Move the entry before the first other entry whose middle is below the pointer
+      const next = [...list.querySelectorAll(".workspace-list-entry:not(.dragging)")].find(sibling => {
+        const rect = sibling.getBoundingClientRect();
+        return e.clientY < rect.top + rect.height / 2;
+      }) || null;
+      if (drag.item.nextElementSibling !== next) {
+        list.insertBefore(drag.item, next);
+      }
 
-    // Find the sibling where the dragging item is being placed.
-    let nextSibling = siblings.find(sibling => {
-      return e.clientY <= sibling.offsetTop + sibling.offsetHeight;
+      followPointer(e.clientY);
     });
 
-    // Insert the dragging item before the found sibling
-    Logic.workspaceListElement.insertBefore(draggingItem, nextSibling);
-    Logic.draggingItem = draggingItem;
-    Logic.nextSibling = nextSibling;
-  },
-  async addDragListeners() {
-    Logic.workspaceListElement.addEventListener("dragover", Logic.initDragOverBehavior);
-    Logic.workspaceListElement.addEventListener("dragenter", e => e.preventDefault());
+    list.addEventListener("pointerup", e => {
+      if (drag && e.pointerId == drag.pointerId) {
+        finish(false);
+      }
+    });
+    list.addEventListener("pointercancel", e => {
+      if (drag && e.pointerId == drag.pointerId) {
+        finish(true);
+      }
+    });
+
+    document.addEventListener("click", e => {
+      if (suppressClick) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }
+    }, true);
   }
 }
 

@@ -313,6 +313,19 @@ li.workspace-edit-entry .tabs-qty {
   border: 0;
 }
 
-.workspace-list-entry.dragging {
-  opacity: 0;
+li.workspace-list-entry {
+  user-select: none;
+  touch-action: none;
+}
+
+#workspace-list.reordering,
+#workspace-list.reordering li.workspace-list-entry {
+  cursor: grabbing;
+}
+
+li.workspace-list-entry.dragging {
+  z-index: 3;
+  background: rgb(87, 87, 87);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+  transition: none;
 }
