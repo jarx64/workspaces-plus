@@ -1,7 +1,15 @@
-browser.runtime.onMessage.addListener(async m => {
+browser.runtime.onMessage.addListener(async (m, sender) => {
   let response;
 
+  // Wait for the startup reconcile/migration before touching workspaces
+  await BackgroundLogic.ready;
+
   switch (m.method) {
+    case "claimPageState":
+      // Sent by content/pageState.js when a page's DOM is ready
+      response = sender.tab ? await PageState.claim(sender.tab) : null;
+      break;
+
     case "getWorkspacesForCurrentWindow":
       const workspaces = await BackgroundLogic.getWorkspacesForCurrentWindow();
       response = await Promise.all(workspaces.map(workspace => workspace.toObject()));

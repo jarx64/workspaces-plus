@@ -16,19 +16,16 @@ const BackgroundMock = {
         id: "xxxxx",
         name: "Workspace 1",
         active: true,
-        hiddenTabs: []
       },
       {
         id: "yyyyy",
         name: "Workspace 2",
         active: true,
-        hiddenTabs: []
       },
       {
         id: "zzzzz",
         name: "Workspace 3",
         active: true,
-        hiddenTabs: []
       }
     ];
   }

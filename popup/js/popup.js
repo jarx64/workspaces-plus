@@ -14,6 +14,33 @@ const Logic = {
     await Logic.registerEventListeners();
     await Logic.fetchWorkspaceElements();
     await Logic.addDragListeners();
+    await Logic.renderPageStateToggle();
+  },
+
+  // Optional "all websites" permission that enables saving page state of every tab
+  PAGE_STATE_PERMISSION: {origins: ["<all_urls>"]},
+
+  async renderPageStateToggle() {
+    const toggle = document.querySelector("#page-state-toggle");
+    if (typeof browser == "undefined") {
+      toggle.disabled = true;
+      return;
+    }
+    toggle.checked = await browser.permissions.contains(Logic.PAGE_STATE_PERMISSION);
+  },
+
+  async togglePageState(toggle) {
+    // permissions.request must be the first call in the user's click handler, before any other await
+    try {
+      if (toggle.checked) {
+        toggle.checked = await browser.permissions.request(Logic.PAGE_STATE_PERMISSION);
+      } else {
+        await browser.permissions.remove(Logic.PAGE_STATE_PERMISSION);
+      }
+    } catch (e) {
+      console.error("Workspaces+: could not change permission", e);
+    }
+    await Logic.renderPageStateToggle();
   },
 
   async registerEventListeners() {
@@ -67,7 +94,10 @@ const Logic = {
     });
 
     document.addEventListener("change", async e => {
-      if (e.target.classList.contains("js-edit-workspace-input")) {
+      if (e.target.classList.contains("js-page-state-toggle")) {
+        await Logic.togglePageState(e.target);
+
+      } else if (e.target.classList.contains("js-edit-workspace-input")) {
         // Re-disable the input
         const name = e.target.value;
         e.target.disabled = true;

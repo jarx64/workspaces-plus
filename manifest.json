@@ -1,18 +1,27 @@
 {
   "manifest_version": 2,
   "name": "Workspaces+",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "Organize your tabs into workspaces. This extension is a fork of Tab Workspaces by Alejandro Alfonso (fonse).",
   "icons": {
     "48": "icons/container-site-d-48.png",
     "96": "icons/container-site-d-96.png"
   },
   "homepage_url": "https://www.github.com/jahangir1x/workspaces",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{cfa7e292-75e4-430e-a4b5-71046e956c35}"
+    }
+  },
   "permissions": [
     "cookies",
     "menus",
+    "sessions",
     "storage",
     "tabs"
+  ],
+  "optional_permissions": [
+    "<all_urls>"
   ],
   "browser_action": {
     "browser_style": true,
@@ -31,9 +40,10 @@
   "background": {
     "scripts": [
       "background/util.js",
-      "background/backgroundLogic.js",
-      "background/workspace.js",
       "background/workspaceStorage.js",
+      "background/pageState.js",
+      "background/workspace.js",
+      "background/backgroundLogic.js",
       "background/messageHandler.js"
     ]
   },

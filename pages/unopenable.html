@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Saved tab</title>
+    <style>
+      :root { --bg: #ffffff; --fg: #15141a; --muted: #5b5b66; --field: #f0f0f4; --accent: #0061e0; --accent-fg: #ffffff; }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg: #1c1b22; --fg: #fbfbfe; --muted: #bfbfc9; --field: #2b2a33; --accent: #00ddff; --accent-fg: #15141a; }
+      }
+      body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 48px 16px; }
+      main { max-width: 640px; margin: 0 auto; }
+      h1 { font-size: 20px; margin: 0 0 4px; overflow-wrap: anywhere; }
+      p { color: var(--muted); margin: 0 0 20px; }
+      .row { display: flex; gap: 8px; }
+      input { flex: 1; min-width: 0; background: var(--field); color: var(--fg); border: 0; border-radius: 4px; padding: 8px 10px; font: 13px ui-monospace, monospace; }
+      button { background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 4px; padding: 8px 14px; font: inherit; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="title">Saved tab</h1>
+      <p>Workspaces+ kept this tab for you, but Firefox doesn't let extensions open this kind of address. Copy it into the address bar to open it.</p>
+      <div class="row">
+        <input id="url" readonly aria-label="Saved address">
+        <button id="copy" type="button">Copy</button>
+      </div>
+    </main>
+    <script src="unopenable.js"></script>
+  </body>
+</html>

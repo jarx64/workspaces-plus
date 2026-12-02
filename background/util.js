@@ -1,5 +1,7 @@
 const Util = {
 
+  PLACEHOLDER_PAGE: "pages/unopenable.html",
+
   // Is the url compatible with the tabs.create API?
   isPermissibleURL(url) {
     const protocol = new URL(url).protocol;
@@ -8,6 +10,49 @@ const Util = {
     }
 
     return true;
+  },
+
+  // Addresses that just mean "an empty new tab"
+  isBlankURL(url) {
+    return !url || ["about:newtab", "about:home", "about:blank", "about:privatebrowsing"].includes(url);
+  },
+
+  // Extension page that keeps a tab Firefox won't let us reopen (file:, data:, about:config, ...)
+  placeholderURL(url, title) {
+    const params = new URLSearchParams({url: url, title: title || url});
+    return `${browser.runtime.getURL(Util.PLACEHOLDER_PAGE)}?${params}`;
+  },
+
+  // The address worth saving for a tab: unwraps our placeholder page and Reader View
+  originalURL(url) {
+    if (!url) {
+      return url;
+    }
+
+    try {
+      if (url.startsWith(browser.runtime.getURL(Util.PLACEHOLDER_PAGE))) {
+        return new URL(url).searchParams.get("url") || url;
+      }
+      if (url.startsWith("about:reader?")) {
+        return new URLSearchParams(url.slice("about:reader?".length)).get("url") || url;
+      }
+    } catch (e) {
+      // Keep the address as it is
+    }
+
+    return url;
+  },
+
+  originalTitle(url, title) {
+    try {
+      if (url && url.startsWith(browser.runtime.getURL(Util.PLACEHOLDER_PAGE))) {
+        return new URL(url).searchParams.get("title") || title;
+      }
+    } catch (e) {
+      // Keep the title as it is
+    }
+
+    return title;
   },
 
   // UUIDv4 from https://stackoverflow.com/questions/105034/create-guid-uuid-in-javascript
