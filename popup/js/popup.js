@@ -64,14 +64,9 @@ const Logic = {
         await Logic.callBackground("cloneWorkspaceAndSwitch");
         await Logic.refreshWorkspacesList();
 
-      } else if (e.target.classList.contains("js-switch-panel")) {
-        await Logic.renderWorkspacesEdit();
-        await Logic.fetchWorkspaces();
-        document.querySelectorAll(".container").forEach(el => el.classList.toggle("hide"));
-
-        // And re-render the list panel
-        await Logic.renderWorkspacesEdit();
-        await Logic.refreshWorkspacesList();
+      } else if (e.target.classList.contains("js-show-panel")) {
+        e.preventDefault();
+        await Logic.showPanel(e.target.dataset.panel);
 
       } else if (e.target.classList.contains("js-delete-workspace")) {
         // Delete element
@@ -119,7 +114,10 @@ const Logic = {
       const key = e.key;
       var index = parseInt(key);
 
-      if (key.length == 1 && !isNaN(index)) {
+      // Number keys switch workspaces only from the list panel (not while renaming or in settings)
+      const onListPanel = !document.querySelector("#workspace-list-container").classList.contains("hide");
+
+      if (onListPanel && key.length == 1 && !isNaN(index)) {
         if (index == 0) {
           index = 10;
         }
@@ -135,6 +133,25 @@ const Logic = {
       }
 
     });
+  },
+
+  // Show one panel (workspace list, edit, settings) and refresh what it displays
+  async showPanel(panelId) {
+    await Logic.fetchWorkspaces();
+    if (panelId == "workspace-edit-container") {
+      await Logic.renderWorkspacesEdit();
+    } else if (panelId == "settings-container") {
+      await Logic.renderPageStateToggle();
+    } else {
+      await Logic.refreshWorkspacesList();
+    }
+
+    document.querySelectorAll(".container").forEach(el => el.classList.toggle("hide", el.id != panelId));
+
+    // Keep number-key switching working on the list panel
+    if (panelId == "workspace-list-container") {
+      document.querySelector("#keyupTrap").focus();
+    }
   },
 
   // Re-fetch workspaces from the background and re-render the list panel

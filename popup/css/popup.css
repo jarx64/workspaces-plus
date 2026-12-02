@@ -192,6 +192,7 @@ li.workspace-edit-entry .tabs-qty {
 }
 
 .footer-container {
+  display: flex;
   background-color: #0093e9;
   background-image: linear-gradient(135deg, #2f2f3d 0%, #305166 100%);
 }
@@ -220,10 +221,14 @@ li.workspace-edit-entry .tabs-qty {
 }
 
 .footer.split-large {
-  width: 216px;
+  flex: 1;
+  min-width: 0;
+  padding: 5px 14px;
+  white-space: nowrap;
 }
 
 .footer.split-small {
+  flex: none;
   width: 40px;
   height: 40px;
   padding: 0;
@@ -243,13 +248,43 @@ li.workspace-edit-entry .tabs-qty {
   background-image: url("../img/copy.svg");
 }
 
+.footer.settings-btn {
+  background-size: 17px;
+  background-image: url("../img/settings.svg");
+}
+
+.title-with-back {
+  position: relative;
+}
+
+.back-btn {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 44px;
+  background: url("../img/back.svg") no-repeat center / 16px;
+  transition: background-color 0.25s ease-out;
+}
+
+.back-btn:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.settings-body {
+  min-height: 250px;
+  background: #1d1d1d;
+  padding: 15px 0;
+}
+
 .setting {
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  padding: 12px 14px;
-  background: #1d1d1d;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  margin: 0 10px;
+  padding: 12px;
+  background: rgb(59, 59, 59);
+  border-radius: 4px;
   color: white;
   font-size: 0.85em;
   cursor: pointer;
