@@ -13,9 +13,10 @@
       </ul>
 
       <div class="footer-container">
-        <a href="#" class="footer split-large js-switch-panel">Edit workspaces</a><!--
-        --><a href="#" class="footer split-small new-btn js-new-workspace"></a><!--          
-        --><a href="#" class="footer split-small clone-btn js-clone-workspace"></a>
+        <a href="#" class="footer split-large js-show-panel" data-panel="workspace-edit-container">Edit workspaces</a>
+        <a href="#" class="footer split-small settings-btn js-show-panel" data-panel="settings-container" title="Settings"></a>
+        <a href="#" class="footer split-small new-btn js-new-workspace" title="New workspace"></a>
+        <a href="#" class="footer split-small clone-btn js-clone-workspace" title="Clone workspace"></a>
       </div>
     </div>
 
@@ -26,7 +27,27 @@
       </ul>
 
       <div class="footer-container">
-        <a href="#" class="footer full-width js-switch-panel">Stop editing</a>
+        <a href="#" class="footer full-width js-show-panel" data-panel="workspace-list-container">Stop editing</a>
+      </div>
+    </div>
+
+    <div class="container hide" id="settings-container">
+      <div class="title title-with-back">
+        <a href="#" class="back-btn js-show-panel" data-panel="workspace-list-container" title="Back"></a>
+        Settings
+      </div>
+      <div class="settings-body">
+        <label class="setting">
+          <input type="checkbox" id="page-state-toggle" class="js-page-state-toggle">
+          <span>
+            Save page state of every tab
+            <small>Scroll position, form input, open sections and media position for all tabs, not just recently closed ones. Firefox will ask for access to your data on all websites.</small>
+          </span>
+        </label>
+      </div>
+
+      <div class="footer-container">
+        <a href="#" class="footer full-width js-show-panel" data-panel="workspace-list-container">Back to workspaces</a>
       </div>
     </div>
 

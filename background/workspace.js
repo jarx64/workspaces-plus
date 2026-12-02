@@ -5,7 +5,12 @@ class Workspace {
     if (state){
       this.name = state.name;
       this.active = state.active;
-      this.hiddenTabs = state.hiddenTabs;
+      // Saved tabs ({url, title, cookieStoreId, active, pageState}).
+      // Inactive workspace: the tabs closed when it was left. Active workspace: only tabs that could not be
+      // reopened at all; they are kept and saved again with the live tabs on the next switch.
+      this.hiddenTabs = state.hiddenTabs || [];
+      // Active workspace only: URL backup of its live tabs, used if its window is lost (see recoverOrphanedWorkspaces)
+      this.liveTabs = state.liveTabs || [];
       this.windowId = state.windowId;
     }
   }
@@ -36,82 +41,184 @@ class Workspace {
     await this.storeState();
   }
 
+  // Live tabs when active, saved snapshots otherwise. Pinned tabs belong to every workspace.
   async getTabs() {
     if (this.active){
-      // Not counting pinned tabs. Should we?
-      const tabs = await browser.tabs.query({
+      return await browser.tabs.query({
         pinned: false,
         windowId: this.windowId
       });
-
-      return tabs;
     } else {
       return this.hiddenTabs;
     }
   }
 
   async toObject() {
-    const obj = Object.assign({}, this);
-    obj.tabCount = (await this.getTabs()).length;
-
-    return obj;
-  }
-
-  // Store hidden tabs in storage
-  async prepareToHide() {
-    const tabs = await browser.tabs.query({
+    return {
+      id: this.id,
+      name: this.name,
+      active: this.active,
       windowId: this.windowId,
-      pinned: false
-    });
-
-    tabs.forEach(tab => {
-      this.hiddenTabs.push(tab);
-    })
+      tabCount: (await this.getTabs()).length
+    };
   }
 
-  // Then remove the tabs from the window
-  async hide() {
+  // Save the given tabs (URL, page state) and mark the workspace inactive. Returns the new entries.
+  // The caller closes the tabs only after this has been stored, then calls rememberClosedTabs.
+  async saveAndDeactivate(tabs) {
+    const captured = await Promise.all(tabs.map(tab => PageState.captureTab(tab)));
+
+    // Keep tabs that couldn't be reopened last time
+    this.hiddenTabs = captured.concat(this.hiddenTabs);
+    this.liveTabs = [];
     this.active = false;
     await this.storeState();
 
-    const tabIds = this.hiddenTabs.map(tab => tab.id);
-    await browser.tabs.remove(tabIds);
+    return captured;
   }
 
-  async show() {
-    const tabs = this.hiddenTabs.filter(tab => Util.isPermissibleURL(tab.url));
+  // After the saved tabs were closed: remember where Firefox keeps them, so they can be reopened with their state.
+  // Only the closed-tab IDs are written, so this can't overwrite anything that changed in the meantime.
+  async rememberClosedTabs(entries) {
+    await PageState.rememberClosedTabs(entries);
 
-    if (tabs.length == 0){
-      tabs.push({
-        url: null,
-        active: true
-      });
+    const sessionIds = new Map(entries.filter(entry => entry.sessionId).map(entry => [entry.uid, entry.sessionId]));
+    if (sessionIds.size == 0) {
+      return;
     }
 
-    const promises = tabs.map(tab => {
-      return browser.tabs.create({
-        url: tab.url,
-        active: tab.active,
-        cookieStoreId: tab.cookieStoreId,
-        windowId: this.windowId
-      });
+    await WorkspaceStorage.updateWorkspaceState(this.id, state => {
+      const hiddenTabs = (state.hiddenTabs || []).map(saved =>
+        sessionIds.has(saved.uid) ? Object.assign({}, saved, {sessionId: sessionIds.get(saved.uid)}) : saved
+      );
+      return {hiddenTabs};
     });
+  }
 
-    await Promise.all(promises);
+  // Bring the saved tabs back, in order. Tabs still in Firefox's recently-closed list are reopened from there
+  // with their full state; the rest are recreated from their URL (unloaded until opened, except the active one).
+  async show() {
+    const entries = this.hiddenTabs.slice();
 
-    this.hiddenTabs = [];
+    if (entries.length == 0) {
+      entries.push({url: undefined, active: true});
+    }
+    if (!entries.some(entry => entry.active)) {
+      entries[entries.length - 1].active = true;
+    }
+
+    const tabForEntry = new Map();
+
+    // 1. Firefox's recently closed tabs
+    for (const entry of entries) {
+      if (!entry.sessionId || tabForEntry.has(entry)) {
+        continue;
+      }
+
+      const tab = await PageState.reopenClosedTab(entry.sessionId, this.windowId);
+      if (!tab) {
+        continue;
+      }
+
+      // Make sure Firefox gave back the tab we closed (two saved tabs can share an address)
+      const entryId = await PageState.getEntryId(tab.id);
+      const owner = entryId
+        ? entries.find(candidate => candidate.uid === entryId && !tabForEntry.has(candidate))
+        : (PageState.samePage(entry.tabUrl || entry.url, tab.url) ? entry : null);
+
+      if (owner) {
+        tabForEntry.set(owner, tab);
+      } else {
+        // Not one of ours: put it back where it came from
+        await browser.tabs.remove(tab.id);
+      }
+    }
+
+    // 2. Recreate the rest from their URL
+    const notReopened = [];
+    for (const entry of entries) {
+      if (tabForEntry.has(entry)) {
+        continue;
+      }
+
+      const tab = await this.reopenTab(entry);
+      if (tab) {
+        tabForEntry.set(entry, tab);
+      } else if (!Util.isBlankURL(entry.url)) {
+        notReopened.push(entry);
+      }
+    }
+
+    // 3. Optional extra page state (scroll areas, open sections, media position...)
+    for (const [entry, tab] of tabForEntry) {
+      if (entry.pageState) {
+        try {
+          await PageState.setPending(tab.id, entry.url, entry.pageState);
+        } catch (e) {
+          console.warn("Workspaces+: could not attach page state", entry.url, e);
+        }
+      }
+    }
+
+    // 4. Original order and the tab that was in front
+    const orderedTabs = entries.filter(entry => tabForEntry.has(entry)).map(entry => tabForEntry.get(entry));
+    try {
+      await browser.tabs.move(orderedTabs.map(tab => tab.id), {windowId: this.windowId, index: -1});
+    } catch (e) {
+      console.warn("Workspaces+: could not restore tab order", e);
+    }
+    const activeEntry = entries.find(entry => entry.active && tabForEntry.has(entry));
+    if (activeEntry) {
+      await browser.tabs.update(tabForEntry.get(activeEntry).id, {active: true});
+    }
+
+    // Never drop a saved tab: anything that couldn't be reopened stays saved
+    this.hiddenTabs = notReopened;
     this.active = true;
     await this.storeState();
   }
 
-  // Then remove the tabs from the window
+  // Opens a saved tab. Falls back to a placeholder page that keeps the address when Firefox
+  // won't let extensions open it. Returns null only if even that failed.
+  async reopenTab(entry) {
+    const url = Util.originalURL(entry.url);
+    const active = Boolean(entry.active);
+    const base = {windowId: this.windowId, active: active};
+
+    if (Util.isBlankURL(url)) {
+      return await Workspace.tryCreate(base);
+    }
+
+    const properties = Object.assign({url: url}, base);
+    if (!active) {
+      // Unloaded until the user opens it
+      properties.discarded = true;
+      if (entry.title) {
+        properties.title = entry.title;
+      }
+    }
+
+    return (entry.cookieStoreId && await Workspace.tryCreate(Object.assign({cookieStoreId: entry.cookieStoreId}, properties)))
+      || await Workspace.tryCreate(properties)
+      || await Workspace.tryCreate(Object.assign({url: Util.placeholderURL(url, entry.title)}, base));
+  }
+
+  static async tryCreate(properties) {
+    try {
+      return await browser.tabs.create(properties);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Forget the workspace (its saved tabs are discarded with it)
   async delete() {
     await WorkspaceStorage.deleteWorkspaceState(this.id);
     await WorkspaceStorage.unregisterWorkspaceToWindow(this.windowId, this.id);
   }
 
-  async attachTab(tab) {
-    this.hiddenTabs.push(tab);
+  async attachTab(tabSnapshot) {
+    this.hiddenTabs.push(tabSnapshot);
 
     await this.storeState();
   }
@@ -138,7 +245,8 @@ class Workspace {
 
     this.name = state.name;
     this.active = state.active;
-    this.hiddenTabs = state.hiddenTabs;
+    this.hiddenTabs = state.hiddenTabs || [];
+    this.liveTabs = state.liveTabs || [];
     this.windowId = state.windowId;
 
     // For backwards compatibility
@@ -154,6 +262,7 @@ class Workspace {
       name: this.name,
       active: this.active,
       hiddenTabs: this.hiddenTabs,
+      liveTabs: this.liveTabs,
       windowId: this.windowId
     });
   }
